@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Neon Snake - 2 Player</title>
+    <!-- Load Tailwind CSS for responsive layout and UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Font for Cyber/Arcade look -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- Load Tone.js for synthesized cyber sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: #050510;
+            color: #fff;
+            overflow-x: hidden;
+            user-select: none;
+            /* Deep cyber night radial gradient */
+            background-image: 
+                radial-gradient(circle at 50% 0%, #1a0b2e 0%, #050510 70%),
+                linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Neon Text Glows */
+        .neon-text-cyan {
+            color: #00f3ff;
+            text-shadow: 0 0 8px #00f3ff, 0 0 20px #00f3ff;
+        }
+        .neon-text-pink {
+            color: #ff00ff;
+            text-shadow: 0 0 8px #ff00ff, 0 0 20px #ff00ff;
+        }
+        .neon-text-green {
+            color: #39ff14;
+            text-shadow: 0 0 8px #39ff14, 0 0 20px #39ff14;
+        }
+
+        /* Neon Canvas Container */
+        .canvas-wrapper {
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2), 0 0 40px rgba(255, 0, 255, 0.15), inset 0 0 20px rgba(0, 0, 0, 0.8);
+            border: 2px solid #00f3ff;
+            background-color: #080814;
+            position: relative;
+        }
+
+        /* Red Crash Blink Animation */
+        @keyframes redBlink {
+            0%, 100% { 
+                background-color: #050510; 
+                background-image: 
+                    radial-gradient(circle at 50% 0%, #1a0b2e 0%, #050510 70%),
+                    linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            }
+            50% { 
+                background-color: #4a0010; 
+                background-image: 
+                    radial-gradient(circle at 50% 0%, #990022 0%, #3a000a 70%),
+                    linear-gradient(rgba(255, 0, 60, 0.15) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255, 0, 60, 0.15) 1px, transparent 1px);
+            }
+        }
+        .crash-blink {
+            animation: redBlink 0.25s ease-in-out 3;
+        }
+
+        /* Blue Crash Blink Animation */
+        @keyframes blueBlink {
+            0%, 100% { 
+                background-color: #050510; 
+                background-image: 
+                    radial-gradient(circle at 50% 0%, #1a0b2e 0%, #050510 70%),
+                    linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            }
+            50% { 
+                background-color: #001c4a; 
+                background-image: 
+                    radial-gradient(circle at 50% 0%, #004499 0%, #00103a 70%),
+                    linear-gradient(rgba(0, 200, 255, 0.15) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0, 200, 255, 0.15) 1px, transparent 1px);
+            }
+        }
+        .crash-blink-blue {
+            animation: blueBlink 0.25s ease-in-out 3;
+        }
+
+        /* Cyber Buttons */
+        .cyber-btn {
+            background: linear-gradient(45deg, #00f3ff, #0077ff);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.5);
+            transition: all 0.2s ease;
+            border: 1px solid #fff;
+        }
+        .cyber-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.8);
+        }
+        .cyber-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .cyber-btn-pink {
+            background: linear-gradient(45deg, #ff00ff, #7700ff);
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.5);
+        }
+        .cyber-btn-pink:hover {
+            box-shadow: 0 0 25px rgba(255, 0, 255, 0.8);
+        }
+
+        /* Keycap Badges */
+        .keycap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            height: 28px;
+            padding: 0 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            box-shadow: 0 2px 0 rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- Header & Title -->
+    <header class="text-center mb-4">
+        <h1 class="text-3xl sm:text-5xl font-black tracking-widest uppercase">
+            <span class="neon-text-cyan">CYBER</span> 
+            <span class="text-white">NEON</span> 
+            <span class="neon-text-pink">SNAKE</span>
+        </h1>
+        <p id="modeSubtitle" class="text-xs sm:text-sm text-gray-400 tracking-widest mt-1">2-PLAYER / 3-PLAYER ARCADE BATTLE</p>
+    </header>
+
+    <!-- Scoreboard -->
+    <div class="w-full max-w-4xl flex flex-wrap justify-between items-center gap-2 mb-3 px-2">
+        <!-- Player 1 Info -->
+        <div class="flex flex-col items-start bg-black/50 border border-cyan-500/50 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <span class="text-[10px] sm:text-xs text-cyan-300 font-bold tracking-wider">P1 (WASD)</span>
+            <div class="flex items-center gap-2">
+                <span id="p1Score" class="text-xl sm:text-2xl font-black neon-text-cyan">0</span>
+                <span id="p1Lives" class="text-[10px] sm:text-xs tracking-widest">❤️❤️❤️</span>
+            </div>
+            <span class="text-xs font-bold text-yellow-400 mt-0.5">🪙 <span id="p1Coins">0</span></span>
+        </div>
+
+        <!-- Player 3 Info (Hidden in 2-Player Mode) -->
+        <div id="p3Card" class="hidden flex-col items-center bg-black/50 border border-green-500/50 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <span class="text-[10px] sm:text-xs text-green-300 font-bold tracking-wider">P3 (YGHJ)</span>
+            <div class="flex items-center gap-2">
+                <span id="p3Score" class="text-xl sm:text-2xl font-black neon-text-green">0</span>
+                <span id="p3Lives" class="text-[10px] sm:text-xs tracking-widest">❤️❤️❤️</span>
+            </div>
+            <span class="text-xs font-bold text-yellow-400 mt-0.5">🪙 <span id="p3Coins">0</span></span>
+        </div>
+
+        <!-- Player 2 Info -->
+        <div class="flex flex-col items-end bg-black/50 border border-pink-500/50 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <span class="text-[10px] sm:text-xs text-pink-300 font-bold tracking-wider">P2 (ARROWS)</span>
+            <div class="flex items-center gap-2">
+                <span id="p2Lives" class="text-[10px] sm:text-xs tracking-widest">❤️❤️❤️</span>
+                <span id="p2Score" class="text-xl sm:text-2xl font-black neon-text-pink">0</span>
+            </div>
+            <span class="text-xs font-bold text-yellow-400 mt-0.5">🪙 <span id="p2Coins">0</span></span>
+        </div>
+    </div>
+
+    <!-- Main Game Canvas Container -->
+    <div class="canvas-wrapper rounded-2xl overflow-hidden w-full max-w-4xl aspect-[4/3]">
+        <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+        <!-- Start / Game Over Overlay Message Box -->
+        <div id="overlay" class="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10 transition-opacity duration-300">
+            <h2 id="overlayTitle" class="text-3xl sm:text-5xl font-black mb-2 tracking-wider neon-text-cyan">READY?</h2>
+            <p id="overlaySubtitle" class="text-xs sm:text-sm text-gray-300 mb-5 max-w-md">
+                Each player has 3 lives! Eat glowing neon nodes to grow. Crash into a wall, yourself, or a rival to lose a life.
+            </p>
+            
+            <!-- Controls Reminder -->
+            <div class="flex flex-wrap justify-center gap-5 mb-6 text-xs">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-cyan-400 font-bold mb-1">PLAYER 1</span>
+                    <div class="flex gap-1"><span class="keycap">W</span></div>
+                    <div class="flex gap-1">
+                        <span class="keycap">A</span>
+                        <span class="keycap">S</span>
+                        <span class="keycap">D</span>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-pink-400 font-bold mb-1">PLAYER 2</span>
+                    <div class="flex gap-1"><span class="keycap">▲</span></div>
+                    <div class="flex gap-1">
+                        <span class="keycap">◄</span>
+                        <span class="keycap">▼</span>
+                        <span class="keycap">►</span>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-green-400 font-bold mb-1">PLAYER 3</span>
+                    <div class="flex gap-1"><span class="keycap">Y</span></div>
+                    <div class="flex gap-1">
+                        <span class="keycap">G</span>
+                        <span class="keycap">H</span>
+                        <span class="keycap">J</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Player Mode Choice Buttons -->
+            <div class="flex flex-wrap justify-center gap-3">
+                <button id="start2PBtn" class="cyber-btn px-6 py-2.5 rounded-full text-black font-black text-sm sm:text-base tracking-widest uppercase cursor-pointer">
+                    2 Players
+                </button>
+                <button id="start3PBtn" class="cyber-btn-pink px-6 py-2.5 rounded-full text-white font-black text-sm sm:text-base tracking-widest uppercase cursor-pointer" style="border: 1px solid #fff;">
+                    3 Players
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Controls Row -->
+    <div class="w-full max-w-4xl flex flex-wrap justify-center gap-4 mt-5">
+        <button id="restartBtn" class="cyber-btn px-6 py-2.5 rounded-xl text-black font-bold text-sm tracking-wider uppercase cursor-pointer">
+            Restart Match
+        </button>
+        <button id="roomBtn" class="cyber-btn px-6 py-2.5 rounded-xl text-black font-bold text-sm tracking-wider uppercase cursor-pointer" style="background: linear-gradient(45deg, #39ff14, #00c853); box-shadow: 0 0 15px rgba(57, 255, 20, 0.5);">
+            Room & Save 🔐
+        </button>
+        <button id="shopBtn" class="cyber-btn px-6 py-2.5 rounded-xl text-black font-bold text-sm tracking-wider uppercase cursor-pointer" style="background: linear-gradient(45deg, #facc15, #f59e0b); box-shadow: 0 0 15px rgba(250, 204, 21, 0.5);">
+            Shop 🛒
+        </button>
+        <button id="soundBtn" class="cyber-btn-pink px-6 py-2.5 rounded-xl text-white font-bold text-sm tracking-wider uppercase cursor-pointer">
+            Sound: ON
+        </button>
+    </div>
+
+    <!-- Private Room & Save Modal -->
+    <div id="roomModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div class="bg-[#0b0b1f] border-2 border-green-400 rounded-2xl w-full max-w-md p-5 shadow-[0_0_30px_rgba(57,255,20,0.3)] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xl font-black tracking-widest uppercase neon-text-green">Private Room</h2>
+                <button id="closeRoomBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center cursor-pointer" aria-label="Close Room">
+                    ✕
+                </button>
+            </div>
+            <p class="text-xs text-gray-300 mb-4">
+                Host a live online room (P1) or join your parent's room (P2) from another computer!
+            </p>
+
+            <!-- Create / Join Tabs -->
+            <div class="flex gap-2 mb-4">
+                <button id="tabCreateRoom" class="flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-green-400 bg-green-500/20 text-green-300 cursor-pointer">
+                    Host Room (P1)
+                </button>
+                <button id="tabJoinRoom" class="flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-gray-600 bg-gray-800/50 text-gray-400 cursor-pointer">
+                    Join Room (P2)
+                </button>
+            </div>
+
+            <!-- Form Inputs -->
+            <div class="flex flex-col gap-3 mb-4">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Room Name / Code</label>
+                    <input id="roomCodeInput" type="text" placeholder="e.g. NEON-123" class="w-full mt-1 px-3 py-2 rounded-lg bg-black/60 border border-white/20 text-white text-sm focus:outline-none focus:border-green-400">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Room Password</label>
+                    <input id="roomPassInput" type="password" placeholder="Enter secret password" class="w-full mt-1 px-3 py-2 rounded-lg bg-black/60 border border-white/20 text-white text-sm focus:outline-none focus:border-green-400">
+                </div>
+            </div>
+
+            <button id="roomActionBtn" class="cyber-btn w-full py-2.5 rounded-xl text-black font-black tracking-widest uppercase cursor-pointer" style="background: linear-gradient(45deg, #39ff14, #00c853);">
+                Save & Create Room
+            </button>
+
+            <!-- Status / Share Link Box -->
+            <div id="roomStatusBox" class="hidden mt-4 p-3 rounded-xl bg-black/60 border border-green-500/40 text-xs">
+                <p id="roomStatusMsg" class="text-green-300 font-bold mb-2"></p>
+                <div id="inviteLinkRow" class="hidden flex gap-2">
+                    <input id="inviteLinkInput" type="text" readonly class="flex-1 px-2 py-1.5 rounded bg-white/10 text-gray-200 text-[11px] focus:outline-none">
+                    <button id="copyLinkBtn" class="px-3 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-black font-black text-[10px] uppercase cursor-pointer">
+                        Copy
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cyber Skin Shop Modal -->
+    <div id="shopModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div class="bg-[#0b0b1f] border-2 border-cyan-400 rounded-2xl w-full max-w-md p-5 shadow-[0_0_30px_rgba(0,243,255,0.3)] flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-black tracking-widest uppercase neon-text-cyan">Cyber Shop</h2>
+                <button id="closeShopBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center cursor-pointer" aria-label="Close Shop">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Dual/Triple Coin Meters (All Players Visible) -->
+            <div class="flex gap-2 mb-4">
+                <div class="flex-1 flex items-center justify-between bg-cyan-500/10 border border-cyan-500/40 rounded-xl px-2.5 py-2">
+                    <span class="text-[10px] font-bold text-cyan-300 tracking-wider">P1</span>
+                    <span class="text-xs font-black text-yellow-300">🪙 <span id="shopP1Coins">0</span></span>
+                </div>
+                <div class="flex-1 flex items-center justify-between bg-pink-500/10 border border-pink-500/40 rounded-xl px-2.5 py-2">
+                    <span class="text-[10px] font-bold text-pink-300 tracking-wider">P2</span>
+                    <span class="text-xs font-black text-yellow-300">🪙 <span id="shopP2Coins">0</span></span>
+                </div>
+                <div class="flex-1 flex items-center justify-between bg-green-500/10 border border-green-500/40 rounded-xl px-2.5 py-2">
+                    <span class="text-[10px] font-bold text-green-300 tracking-wider">P3</span>
+                    <span class="text-xs font-black text-yellow-300">🪙 <span id="shopP3Coins">0</span></span>
+                </div>
+            </div>
+
+            <!-- Player Tab Selector -->
+            <div class="flex gap-2 mb-4">
+                <button id="tabP1" class="flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-cyan-400 bg-cyan-500/20 text-cyan-300 cursor-pointer">
+                    P1 Skins
+                </button>
+                <button id="tabP2" class="flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-gray-600 bg-gray-800/50 text-gray-400 cursor-pointer">
+                    P2 Skins
+                </button>
+                <button id="tabP3" class="flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-gray-600 bg-gray-800/50 text-gray-400 cursor-pointer">
+                    P3 Skins
+                </button>
+            </div>
+
+            <!-- Skins Grid -->
+            <div id="skinsGrid" class="grid grid-cols-2 gap-3 overflow-y-auto pr-1">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+            <button id="doneShopBtn" class="cyber-btn mt-5 w-full py-2.5 rounded-xl text-black font-black tracking-widest uppercase cursor-pointer">
+                Back to Game
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const p1ScoreEl = document.getElementById('p1Score');
+        const p2ScoreEl = document.getElementById('p2Score');
+        const p3ScoreEl = document.getElementById('p3Score');
+        const p1LivesEl = document.getElementById('p1Lives');
+        const p2LivesEl = document.getElementById('p2Lives');
+        const p3LivesEl = document.getElementById('p3Lives');
+        const p1CoinsEl = document.getElementById('p1Coins');
+        const p2CoinsEl = document.getElementById('p2Coins');
+        const p3CoinsEl = document.getElementById('p3Coins');
+        const p3Card = document.getElementById('p3Card');
+        const shopP1CoinsEl = document.getElementById('shopP1Coins');
+        const shopP2CoinsEl = document.getElementById('shopP2Coins');
+        const shopP3CoinsEl = document.getElementById('shopP3Coins');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlayTitle');
+        const overlaySubtitle = document.getElementById('overlaySubtitle');
+        const start2PBtn = document.getElementById('start2PBtn');
+        const start3PBtn = document.getElementById('start3PBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundBtn = document.getElementById('soundBtn');
+        const shopBtn = document.getElementById('shopBtn');
+        const shopModal = document.getElementById('shopModal');
+        const closeShopBtn = document.getElementById('closeShopBtn');
+        const doneShopBtn = document.getElementById('doneShopBtn');
+        const tabP1 = document.getElementById('tabP1');
+        const tabP2 = document.getElementById('tabP2');
+        const tabP3 = document.getElementById('tabP3');
+        const skinsGrid = document.getElementById('skinsGrid');
+
+        // Room Modal DOM Elements
+        const roomBtn = document.getElementById('roomBtn');
+        const roomModal = document.getElementById('roomModal');
+        const closeRoomBtn = document.getElementById('closeRoomBtn');
+        const tabCreateRoom = document.getElementById('tabCreateRoom');
+        const tabJoinRoom = document.getElementById('tabJoinRoom');
+        const roomCodeInput = document.getElementById('roomCodeInput');
+        const roomPassInput = document.getElementById('roomPassInput');
+        const roomActionBtn = document.getElementById('roomActionBtn');
+        const roomStatusBox = document.getElementById('roomStatusBox');
+        const roomStatusMsg = document.getElementById('roomStatusMsg');
+        const inviteLinkRow = document.getElementById('inviteLinkRow');
+        const inviteLinkInput = document.getElementById('inviteLinkInput');
+        const copyLinkBtn = document.getElementById('copyLinkBtn');
+
+        // --- Game Configuration ---
+        const GRID_COLS = 36;
+        const GRID_ROWS = 27;
+        const TICK_RATE = 180; // ms per frame
+        const FOOD_COUNT = 5;
+
+        // --- Cyber Shop Skins ---
+        const SKINS = [
+            { id: 'cyan', name: 'Cyber Cyan', color: '#00f3ff', price: 0 },
+            { id: 'pink', name: 'Neon Pink', color: '#ff00ff', price: 0 },
+            { id: 'lime', name: 'Acid Lime', color: '#39ff14', price: 20 },
+            { id: 'gold', name: 'Solar Gold', color: '#facc15', price: 30 },
+            { id: 'crimson', name: 'Crimson Blaze', color: '#ff0044', price: 40 },
+            { id: 'violet', name: 'Plasma Violet', color: '#a855f7', price: 50 },
+            { id: 'orange', name: 'Hyper Orange', color: '#ff7b00', price: 60 },
+            { id: 'rainbow', name: 'RGB Pulse', color: 'rainbow', price: 100 }
+        ];
+
+        let p1Coins = 0;
+        let p2Coins = 0;
+        let p3Coins = 0;
+        let p1UnlockedSkins = ['cyan'];
+        let p2UnlockedSkins = ['pink'];
+        let p3UnlockedSkins = ['lime'];
+        let p1Skin = 'cyan';
+        let p2Skin = 'pink';
+        let p3Skin = 'lime';
+        let activeShopPlayer = 1;
+        let isShopOpen = false;
+        let playerCount = 2;
+
+        // --- Game State ---
+        let gameLoopId = null;
+        let isRunning = false;
+        let isPausedForCrash = false;
+        let soundEnabled = true;
+        let synth = null;
+
+        // Online Multiplayer State
+        let onlineRole = null; // null | 'host' | 'guest'
+        let onHostTick = null;
+        let onGuestDir = null;
+
+        let p1 = {};
+        let p2 = {};
+        let p3 = {};
+        let food = [];
+        let particles = [];
+
+        // Initialize Tone.js Synth safely on user interaction
+        function initAudio() {
+            if (!synth) {
+                try {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -8;
+                } catch (e) {
+                    console.warn("Audio could not be initialized:", e);
+                }
+            }
+            if (Tone.context.state !== 'running') {
+                Tone.start();
+            }
+        }
+
+        function playSound(note, duration = "16n") {
+            if (!soundEnabled || !synth) return;
+            try {
+                synth.triggerAttackRelease(note, duration);
+            } catch (e) {
+                // Ignore audio errors
+            }
+        }
+
+        // Responsive Canvas Sizing
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Reset Game Entities
+        function resetGame() {
+            if (playerCount === 3) {
+                p3Card.classList.remove('hidden');
+                p3Card.classList.add('flex');
+            } else {
+                p3Card.classList.add('hidden');
+                p3Card.classList.remove('flex');
+            }
+
+            p1 = {
+                body: [
+                    { x: 5, y: 10 },
+                    { x: 4, y: 10 },
+                    { x: 3, y: 10 }
+                ],
+                dx: 1,
+                dy: 0,
+                nextDx: 1,
+                nextDy: 0,
+                color: '#00f3ff',
+                score: 0,
+                lives: 3,
+                alive: true
+            };
+
+            p2 = {
+                body: [
+                    { x: GRID_COLS - 6, y: 10 },
+                    { x: GRID_COLS - 5, y: 10 },
+                    { x: GRID_COLS - 4, y: 10 }
+                ],
+                dx: -1,
+                dy: 0,
+                nextDx: -1,
+                nextDy: 0,
+                color: '#ff00ff',
+                score: 0,
+                lives: 3,
+                alive: true
+            };
+
+            p3 = {
+                body: [
+                    { x: Math.floor(GRID_COLS / 2), y: 4 },
+                    { x: Math.floor(GRID_COLS / 2), y: 3 },
+                    { x: Math.floor(GRID_COLS / 2), y: 2 }
+                ],
+                dx: 0,
+                dy: 1,
+                nextDx: 0,
+                nextDy: 1,
+                color: '#39ff14',
+                score: 0,
+                lives: 3,
+                alive: playerCount === 3
+            };
+
+            food = [];
+            particles = [];
+            for (let i = 0; i < FOOD_COUNT; i++) spawnFood();
+            if (playerCount === 3) spawnFood();
+            updateScores();
+        }
+
+        // Respawn snakes for next round after losing a life
+        function respawnSingleSnake(playerNum) {
+            if (playerNum === 1) {
+                if (p1.lives > 0) {
+                    p1.body = [
+                        { x: 5, y: 10 },
+                        { x: 4, y: 10 },
+                        { x: 3, y: 10 }
+                    ];
+                    p1.dx = 1; p1.dy = 0; p1.nextDx = 1; p1.nextDy = 0;
+                    p1.alive = true;
+                } else {
+                    p1.body = [];
+                    p1.alive = false;
+                }
+            } else if (playerNum === 2) {
+                if (p2.lives > 0) {
+                    p2.body = [
+                        { x: GRID_COLS - 6, y: 10 },
+                        { x: GRID_COLS - 5, y: 10 },
+                        { x: GRID_COLS - 4, y: 10 }
+                    ];
+                    p2.dx = -1; p2.dy = 0; p2.nextDx = -1; p2.nextDy = 0;
+                    p2.alive = true;
+                } else {
+                    p2.body = [];
+                    p2.alive = false;
+                }
+            } else if (playerNum === 3) {
+                if (playerCount === 3 && p3.lives > 0) {
+                    p3.body = [
+                        { x: Math.floor(GRID_COLS / 2), y: 4 },
+                        { x: Math.floor(GRID_COLS / 2), y: 3 },
+                        { x: Math.floor(GRID_COLS / 2), y: 2 }
+                    ];
+                    p3.dx = 0; p3.dy = 1; p3.nextDx = 0; p3.nextDy = 1;
+                    p3.alive = true;
+                } else {
+                    p3.body = [];
+                    p3.alive = false;
+                }
+            }
+        }
+
+        // Create neon particle explosion on eat or crash
+        function createParticles(gridX, gridY, color) {
+            const cellW = canvas.width / GRID_COLS;
+            const cellH = canvas.height / GRID_ROWS;
+            const cx = gridX * cellW + cellW / 2;
+            const cy = gridY * cellH + cellH / 2;
+
+            for (let i = 0; i < 12; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1 + Math.random() * 3;
+                particles.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    color: color
+                });
+            }
+        }
+
+        function updateScores() {
+            p1ScoreEl.textContent = p1.score;
+            p2ScoreEl.textContent = p2.score;
+            p3ScoreEl.textContent = p3.score;
+            p1LivesEl.textContent = '❤️'.repeat(Math.max(0, p1.lives)) + '🖤'.repeat(Math.max(0, 3 - p1.lives));
+            p2LivesEl.textContent = '❤️'.repeat(Math.max(0, p2.lives)) + '🖤'.repeat(Math.max(0, 3 - p2.lives));
+            p3LivesEl.textContent = '❤️'.repeat(Math.max(0, p3.lives)) + '🖤'.repeat(Math.max(0, 3 - p3.lives));
+            p1CoinsEl.textContent = p1Coins;
+            p2CoinsEl.textContent = p2Coins;
+            p3CoinsEl.textContent = p3Coins;
+            shopP1CoinsEl.textContent = p1Coins;
+            shopP2CoinsEl.textContent = p2Coins;
+            shopP3CoinsEl.textContent = p3Coins;
+        }
+
+        // --- Game Logic Tick ---
+        function update() {
+            if (!isRunning || isPausedForCrash || isShopOpen) return;
+
+            const p1Active = p1.lives > 0 && p1.alive;
+            const p2Active = p2.lives > 0 && p2.alive;
+            const p3Active = playerCount === 3 && p3.lives > 0 && p3.alive;
+
+            // Apply buffered directions
+            if (p1Active) { p1.dx = p1.nextDx; p1.dy = p1.nextDy; }
+            if (p2Active) { p2.dx = p2.nextDx; p2.dy = p2.nextDy; }
+            if (p3Active) { p3.dx = p3.nextDx; p3.dy = p3.nextDy; }
+
+            // Calculate new heads
+            const p1Head = p1Active ? { x: p1.body[0].x + p1.dx, y: p1.body[0].y + p1.dy } : null;
+            const p2Head = p2Active ? { x: p2.body[0].x + p2.dx, y: p2.body[0].y + p2.dy } : null;
+            const p3Head = p3Active ? { x: p3.body[0].x + p3.dx, y: p3.body[0].y + p3.dy } : null;
+
+            let p1Crashed = false;
+            let p2Crashed = false;
+            let p3Crashed = false;
+
+            // Check Wall Collisions
+            if (p1Head && (p1Head.x < 0 || p1Head.x >= GRID_COLS || p1Head.y < 0 || p1Head.y >= GRID_ROWS)) p1Crashed = true;
+            if (p2Head && (p2Head.x < 0 || p2Head.x >= GRID_COLS || p2Head.y < 0 || p2Head.y >= GRID_ROWS)) p2Crashed = true;
+            if (p3Head && (p3Head.x < 0 || p3Head.x >= GRID_COLS || p3Head.y < 0 || p3Head.y >= GRID_ROWS)) p3Crashed = true;
+
+            // Check Self Collisions & Rival Collisions
+            for (let i = 0; i < p1.body.length; i++) {
+                if (p1Head && p1Head.x === p1.body[i].x && p1Head.y === p1.body[i].y) p1Crashed = true;
+                if (p2Head && p2Head.x === p1.body[i].x && p2Head.y === p1.body[i].y) p2Crashed = true;
+                if (p3Head && p3Head.x === p1.body[i].x && p3Head.y === p1.body[i].y) p3Crashed = true;
+            }
+            for (let i = 0; i < p2.body.length; i++) {
+                if (p2Head && p2Head.x === p2.body[i].x && p2Head.y === p2.body[i].y) p2Crashed = true;
+                if (p1Head && p1Head.x === p2.body[i].x && p1Head.y === p2.body[i].y) p1Crashed = true;
+                if (p3Head && p3Head.x === p2.body[i].x && p3Head.y === p2.body[i].y) p3Crashed = true;
+            }
+            if (playerCount === 3) {
+                for (let i = 0; i < p3.body.length; i++) {
+                    if (p3Head && p3Head.x === p3.body[i].x && p3Head.y === p3.body[i].y) p3Crashed = true;
+                    if (p1Head && p1Head.x === p3.body[i].x && p1Head.y === p3.body[i].y) p1Crashed = true;
+                    if (p2Head && p2Head.x === p3.body[i].x && p2Head.y === p3.body[i].y) p2Crashed = true;
+                }
+            }
+
+            // Head-to-Head Collisions
+            if (p1Head && p2Head && p1Head.x === p2Head.x && p1Head.y === p2Head.y) {
+                p1Crashed = true;
+                p2Crashed = true;
+            }
+            if (p1Head && p3Head && p1Head.x === p3Head.x && p1Head.y === p3Head.y) {
+                p1Crashed = true;
+                p3Crashed = true;
+            }
+            if (p2Head && p3Head && p2Head.x === p3Head.x && p2Head.y === p3Head.y) {
+                p2Crashed = true;
+                p3Crashed = true;
+            }
+
+            if (p1Crashed) p1.alive = false;
+            if (p2Crashed) p2.alive = false;
+            if (p3Crashed) p3.alive = false;
+
+            // Check Game Over or Life Lost Condition
+            if (p1Crashed || p2Crashed || p3Crashed) {
+                handleCrash(p1Crashed, p2Crashed, p3Crashed);
+                return;
+            }
+
+            // Move P1
+            if (p1Active) {
+                p1.body.unshift(p1Head);
+                let p1Ate = false;
+                for (let i = 0; i < food.length; i++) {
+                    if (p1Head.x === food[i].x && p1Head.y === food[i].y) {
+                        p1.score += 10;
+                        p1Coins += 5;
+                        p1Ate = true;
+                        createParticles(food[i].x, food[i].y, '#39ff14');
+                        food.splice(i, 1);
+                        spawnFood();
+                        playSound("C5", "16n");
+                        break;
+                    }
+                }
+                if (!p1Ate) p1.body.pop();
+            }
+
+            // Move P2
+            if (p2Active) {
+                p2.body.unshift(p2Head);
+                let p2Ate = false;
+                for (let i = 0; i < food.length; i++) {
+                    if (p2Head.x === food[i].x && p2Head.y === food[i].y) {
+                        p2.score += 10;
+                        p2Coins += 5;
+                        p2Ate = true;
+                        createParticles(food[i].x, food[i].y, '#39ff14');
+                        food.splice(i, 1);
+                        spawnFood();
+                        playSound("E5", "16n");
+                        break;
+                    }
+                }
+                if (!p2Ate) p2.body.pop();
+            }
+
+            // Move P3
+            if (p3Active) {
+                p3.body.unshift(p3Head);
+                let p3Ate = false;
+                for (let i = 0; i < food.length; i++) {
+                    if (p3Head.x === food[i].x && p3Head.y === food[i].y) {
+                        p3.score += 10;
+                        p3Coins += 5;
+                        p3Ate = true;
+                        createParticles(food[i].x, food[i].y, '#39ff14');
+                        food.splice(i, 1);
+                        spawnFood();
+                        playSound("G5", "16n");
+                        break;
+                    }
+                }
+                if (!p3Ate) p3.body.pop();
+            }
+
+            updateScores();
+            draw();
+            if (onlineRole === 'host' && typeof onHostTick === 'function') {
+                onHostTick();
+            }
+        }
+
+        // --- Crash & Game Over Handler ---
+        function handleCrash(p1Crashed = false, p2Crashed = false, p3Crashed = false) {
+            if (p1Crashed && !p2Crashed && !p3Crashed) {
+                triggerBlueBlink();
+            } else {
+                triggerRedBlink();
+            }
+            playSound("A2", "4n");
+
+            if (p1Crashed) {
+                p1.lives = Math.max(0, p1.lives - 1);
+                if (p1.body.length > 0) createParticles(p1.body[0].x, p1.body[0].y, p1.color);
+            }
+            if (p2Crashed) {
+                p2.lives = Math.max(0, p2.lives - 1);
+                if (p2.body.length > 0) createParticles(p2.body[0].x, p2.body[0].y, p2.color);
+            }
+            if (p3Crashed) {
+                p3.lives = Math.max(0, p3.lives - 1);
+                if (p3.body.length > 0) createParticles(p3.body[0].x, p3.body[0].y, p3.color);
+            }
+
+            updateScores();
+            draw(); // Draw final frame with explosion
+
+            // Count how many players still have lives remaining
+            let survivors = 0;
+            if (p1.lives > 0) survivors++;
+            if (p2.lives > 0) survivors++;
+            if (playerCount === 3 && p3.lives > 0) survivors++;
+
+            // Only end the match when 1 or 0 players remain
+            if (survivors <= 1) {
+                handleGameOver();
+                return;
+            }
+
+            // Immediately respawn only the crashed snake(s) so other players keep their length and momentum
+            if (p1Crashed) respawnSingleSnake(1);
+            if (p2Crashed) respawnSingleSnake(2);
+            if (p3Crashed) respawnSingleSnake(3);
+            draw();
+        }
+
+        // --- Missing Helper & Game Loop Functions ---
+        function spawnFood() {
+            let tries = 0;
+            while (tries < 100) {
+                const fx = Math.floor(Math.random() * GRID_COLS);
+                const fy = Math.floor(Math.random() * GRID_ROWS);
+                const occupied =
+                    food.some(f => f.x === fx && f.y === fy) ||
+                    p1.body.some(s => s.x === fx && s.y === fy) ||
+                    p2.body.some(s => s.x === fx && s.y === fy) ||
+                    (playerCount === 3 && p3.body.some(s => s.x === fx && s.y === fy));
+                if (!occupied) {
+                    food.push({ x: fx, y: fy });
+                    return;
+                }
+                tries++;
+            }
+        }
+
+        function triggerRedBlink() {
+            document.body.classList.remove('crash-blink', 'crash-blink-blue');
+            void document.body.offsetWidth;
+            document.body.classList.add('crash-blink');
+        }
+
+        function triggerBlueBlink() {
+            document.body.classList.remove('crash-blink', 'crash-blink-blue');
+            void document.body.offsetWidth;
+            document.body.classList.add('crash-blink-blue');
+        }
+
+        function handleGameOver() {
+            isRunning = false;
+            if (gameLoopId) {
+                clearInterval(gameLoopId);
+                gameLoopId = null;
+            }
+
+            if (p1.lives > 0 && p2.lives === 0 && (playerCount === 2 || p3.lives === 0)) {
+                overlayTitle.textContent = "P1 WINS!";
+                overlayTitle.className = "text-3xl sm:text-5xl font-black mb-2 tracking-wider neon-text-cyan";
+            } else if (p2.lives > 0 && p1.lives === 0 && (playerCount === 2 || p3.lives === 0)) {
+                overlayTitle.textContent = "P2 WINS!";
+                overlayTitle.className = "text-3xl sm:text-5xl font-black mb-2 tracking-wider neon-text-pink";
+            } else if (playerCount === 3 && p3.lives > 0 && p1.lives === 0 && p2.lives === 0) {
+                overlayTitle.textContent = "P3 WINS!";
+                overlayTitle.className = "text-3xl sm:text-5xl font-black mb-2 tracking-wider neon-text-green";
+            } else {
+                overlayTitle.textContent = "DRAW!";
+                overlayTitle.className = "text-3xl sm:text-5xl font-black mb-2 tracking-wider text-yellow-300";
+            }
+
+            overlaySubtitle.textContent = "Choose 2 Players or 3 Players to play again!";
+            overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        }
+
+        function getSkinColor(skinId, index) {
+            if (skinId === 'rainbow') {
+                const hue = (Date.now() / 8 + index * 25) % 360;
+                return `hsl(${hue}, 100%, 55%)`;
+            }
+            const skin = SKINS.find(s => s.id === skinId);
+            return skin ? skin.color : '#00f3ff';
+        }
+
+        function drawSnake(snake, skinId, label) {
+            if (!snake.body || snake.body.length === 0) return;
+            const cellW = canvas.width / GRID_COLS;
+            const cellH = canvas.height / GRID_ROWS;
+
+            for (let i = snake.body.length - 1; i >= 0; i--) {
+                const seg = snake.body[i];
+                const x = seg.x * cellW;
+                const y = seg.y * cellH;
+                const col = getSkinColor(skinId, i);
+
+                ctx.save();
+                ctx.fillStyle = col;
+                ctx.shadowColor = col;
+                ctx.shadowBlur = i === 0 ? 14 : 6;
+                ctx.beginPath();
+                ctx.roundRect(x + 1, y + 1, cellW - 2, cellH - 2, i === 0 ? 5 : 3);
+                ctx.fill();
+
+                // Subtle inner scale texture
+                if (i > 0) {
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+                    ctx.fillRect(x + cellW * 0.3, y + cellH * 0.3, cellW * 0.4, cellH * 0.4);
+                } else {
+                    // Tiny eyes facing movement direction
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#050510';
+                    const eyeR = Math.max(1.5, Math.min(cellW, cellH) * 0.14);
+                    let e1x = x + cellW * 0.3, e1y = y + cellH * 0.3;
+                    let e2x = x + cellW * 0.7, e2y = y + cellH * 0.3;
+                    if (snake.dx === 1) {
+                        e1x = x + cellW * 0.7; e1y = y + cellH * 0.3;
+                        e2x = x + cellW * 0.7; e2y = y + cellH * 0.7;
+                    } else if (snake.dx === -1) {
+                        e1x = x + cellW * 0.3; e1y = y + cellH * 0.3;
+                        e2x = x + cellW * 0.3; e2y = y + cellH * 0.7;
+                    } else if (snake.dy === 1) {
+                        e1x = x + cellW * 0.3; e1y = y + cellH * 0.7;
+                        e2x = x + cellW * 0.7; e2y = y + cellH * 0.7;
+                    }
+                    ctx.beginPath();
+                    ctx.arc(e1x, e1y, eyeR, 0, Math.PI * 2);
+                    ctx.arc(e2x, e2y, eyeR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Floating Name Tag (P1 / P2 / P3)
+                    ctx.font = `bold ${Math.max(10, Math.floor(cellH * 0.55))}px Orbitron, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = col;
+                    ctx.shadowColor = col;
+                    ctx.shadowBlur = 8;
+                    ctx.fillText(label, x + cellW / 2, Math.max(12, y - 4));
+                }
+                ctx.restore();
+            }
+        }
+
+        function draw() {
+            if (!canvas.width || !canvas.height) return;
+            const cellW = canvas.width / GRID_COLS;
+            const cellH = canvas.height / GRID_ROWS;
+
+            // Clear background
+            ctx.fillStyle = '#080814';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw subtle cyber grid
+            ctx.strokeStyle = 'rgba(0, 243, 255, 0.06)';
+            ctx.lineWidth = 1;
+            for (let c = 0; c <= GRID_COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * cellW, 0);
+                ctx.lineTo(c * cellW, canvas.height);
+                ctx.stroke();
+            }
+            for (let r = 0; r <= GRID_ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, r * cellH);
+                ctx.lineTo(canvas.width, r * cellH);
+                ctx.stroke();
+            }
+
+            // Draw food nodes
+            food.forEach(f => {
+                const cx = f.x * cellW + cellW / 2;
+                const cy = f.y * cellH + cellH / 2;
+                ctx.save();
+                ctx.fillStyle = '#39ff14';
+                ctx.shadowColor = '#39ff14';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(cx, cy, Math.min(cellW, cellH) * 0.38, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw snakes
+            drawSnake(p1, p1Skin, 'P1');
+            drawSnake(p2, p2Skin, 'P2');
+            if (playerCount === 3) drawSnake(p3, p3Skin, 'P3');
+
+            // Draw particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.08;
+                if (pt.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = pt.life;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function startGame(mode) {
+            playerCount = mode;
+            initAudio();
+            resetGame();
+            isRunning = true;
+            isPausedForCrash = false;
+            overlay.classList.add('hidden', 'opacity-0', 'pointer-events-none');
+            if (gameLoopId) clearInterval(gameLoopId);
+            gameLoopId = setInterval(update, TICK_RATE);
+            draw();
+        }
+
+        // --- Cyber Shop Functions ---
+        function openShop() {
+            initAudio();
+            isShopOpen = true;
+            shopModal.classList.remove('hidden');
+            renderShop();
+        }
+
+        function closeShop() {
+            isShopOpen = false;
+            shopModal.classList.add('hidden');
+            draw();
+        }
+
+        function renderShop() {
+            updateScores();
+
+            // Highlight active player tab
+            const inactiveClass = 'flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-gray-600 bg-gray-800/50 text-gray-400 cursor-pointer';
+            tabP1.className = activeShopPlayer === 1 ? 'flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-cyan-400 bg-cyan-500/20 text-cyan-300 cursor-pointer' : inactiveClass;
+            tabP2.className = activeShopPlayer === 2 ? 'flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-pink-400 bg-pink-500/20 text-pink-300 cursor-pointer' : inactiveClass;
+            tabP3.className = activeShopPlayer === 3 ? 'flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-green-400 bg-green-500/20 text-green-300 cursor-pointer' : inactiveClass;
+
+            const coins = activeShopPlayer === 1 ? p1Coins : (activeShopPlayer === 2 ? p2Coins : p3Coins);
+            const unlocked = activeShopPlayer === 1 ? p1UnlockedSkins : (activeShopPlayer === 2 ? p2UnlockedSkins : p3UnlockedSkins);
+            const equipped = activeShopPlayer === 1 ? p1Skin : (activeShopPlayer === 2 ? p2Skin : p3Skin);
+
+            skinsGrid.innerHTML = '';
+            SKINS.forEach(skin => {
+                const isUnlocked = unlocked.includes(skin.id);
+                const isEquipped = equipped === skin.id;
+
+                const card = document.createElement('div');
+                card.className = `flex flex-col items-center p-3 rounded-xl border ${isEquipped ? 'border-yellow-400 bg-yellow-400/10' : 'border-white/15 bg-white/5'}`;
+
+                const preview = document.createElement('div');
+                preview.className = 'w-10 h-10 rounded-lg mb-2 border border-white/30';
+                if (skin.color === 'rainbow') {
+                    preview.style.background = 'linear-gradient(45deg, #ff0000, #ff7b00, #facc15, #39ff14, #00f3ff, #a855f7)';
+                } else {
+                    preview.style.backgroundColor = skin.color;
+                    preview.style.boxShadow = `0 0 12px ${skin.color}`;
+                }
+
+                const name = document.createElement('span');
+                name.className = 'text-xs font-bold text-white mb-2 text-center';
+                name.textContent = skin.name;
+
+                const btn = document.createElement('button');
+                btn.className = 'w-full py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer ';
+                if (isEquipped) {
+                    btn.className += 'bg-yellow-400 text-black';
+                    btn.textContent = 'Equipped';
+                } else if (isUnlocked) {
+                    btn.className += 'bg-cyan-500 text-black hover:bg-cyan-400';
+                    btn.textContent = 'Equip';
+                } else {
+                    btn.className += coins >= skin.price ? 'bg-green-500 text-black hover:bg-green-400' : 'bg-gray-700 text-gray-400 cursor-not-allowed';
+                    btn.textContent = `Buy 🪙 ${skin.price}`;
+                }
+
+                btn.addEventListener('click', () => {
+                    if (isUnlocked) {
+                        if (activeShopPlayer === 1) p1Skin = skin.id;
+                        else if (activeShopPlayer === 2) p2Skin = skin.id;
+                        else p3Skin = skin.id;
+                        playSound("E5", "16n");
+                        renderShop();
+                    } else if (coins >= skin.price) {
+                        if (activeShopPlayer === 1) {
+                            p1Coins -= skin.price;
+                            p1UnlockedSkins.push(skin.id);
+                            p1Skin = skin.id;
+                        } else if (activeShopPlayer === 2) {
+                            p2Coins -= skin.price;
+                            p2UnlockedSkins.push(skin.id);
+                            p2Skin = skin.id;
+                        } else {
+                            p3Coins -= skin.price;
+                            p3UnlockedSkins.push(skin.id);
+                            p3Skin = skin.id;
+                        }
+                        playSound("G5", "8n");
+                        renderShop();
+                    }
+                });
+
+                card.appendChild(preview);
+                card.appendChild(name);
+                card.appendChild(btn);
+                skinsGrid.appendChild(card);
+            });
+        }
+
+        // --- Keyboard Controls ---
+        window.addEventListener('keydown', (e) => {
+            if (!isRunning || isShopOpen) return;
+            const key = e.key.toLowerCase();
+
+            // Prevent arrow keys from scrolling the page
+            if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+                e.preventDefault();
+            }
+
+            // Online Guest (P2 on their own computer): WASD or Arrow Keys control P2
+            if (onlineRole === 'guest') {
+                let ndx = null, ndy = null;
+                if ((key === 'w' || key === 'arrowup') && p2.dy === 0) { ndx = 0; ndy = -1; }
+                else if ((key === 's' || key === 'arrowdown') && p2.dy === 0) { ndx = 0; ndy = 1; }
+                else if ((key === 'a' || key === 'arrowleft') && p2.dx === 0) { ndx = -1; ndy = 0; }
+                else if ((key === 'd' || key === 'arrowright') && p2.dx === 0) { ndx = 1; ndy = 0; }
+                if (ndx !== null && typeof onGuestDir === 'function') {
+                    onGuestDir(ndx, ndy);
+                }
+                return;
+            }
+
+            // Online Host (P1 on their own computer): WASD or Arrow Keys control P1
+            if (onlineRole === 'host') {
+                if ((key === 'w' || key === 'arrowup') && p1.dy === 0) { p1.nextDx = 0; p1.nextDy = -1; }
+                else if ((key === 's' || key === 'arrowdown') && p1.dy === 0) { p1.nextDx = 0; p1.nextDy = 1; }
+                else if ((key === 'a' || key === 'arrowleft') && p1.dx === 0) { p1.nextDx = -1; p1.nextDy = 0; }
+                else if ((key === 'd' || key === 'arrowright') && p1.dx === 0) { p1.nextDx = 1; p1.nextDy = 0; }
+                return;
+            }
+
+            // Local Play: Player 1 (WASD)
+            if (key === 'w' && p1.dy === 0) { p1.nextDx = 0; p1.nextDy = -1; }
+            else if (key === 's' && p1.dy === 0) { p1.nextDx = 0; p1.nextDy = 1; }
+            else if (key === 'a' && p1.dx === 0) { p1.nextDx = -1; p1.nextDy = 0; }
+            else if (key === 'd' && p1.dx === 0) { p1.nextDx = 1; p1.nextDy = 0; }
+
+            // Local Play: Player 2 (Arrow Keys)
+            if (key === 'arrowup' && p2.dy === 0) { p2.nextDx = 0; p2.nextDy = -1; }
+            else if (key === 'arrowdown' && p2.dy === 0) { p2.nextDx = 0; p2.nextDy = 1; }
+            else if (key === 'arrowleft' && p2.dx === 0) { p2.nextDx = -1; p2.nextDy = 0; }
+            else if (key === 'arrowright' && p2.dx === 0) { p2.nextDx = 1; p2.nextDy = 0; }
+
+            // Player 3: YGHJ
+            if (playerCount === 3) {
+                if (key === 'y' && p3.dy === 0) { p3.nextDx = 0; p3.nextDy = -1; }
+                else if (key === 'h' && p3.dy === 0) { p3.nextDx = 0; p3.nextDy = 1; }
+                else if (key === 'g' && p3.dx === 0) { p3.nextDx = -1; p3.nextDy = 0; }
+                else if (key === 'j' && p3.dx === 0) { p3.nextDx = 1; p3.nextDy = 0; }
+            }
+        });
+
+        // --- Button Event Listeners ---
+        start2PBtn.addEventListener('click', () => startGame(2));
+        start3PBtn.addEventListener('click', () => startGame(3));
+        restartBtn.addEventListener('click', () => {
+            isRunning = false;
+            if (gameLoopId) clearInterval(gameLoopId);
+            overlayTitle.textContent = "READY?";
+            overlayTitle.className = "text-3xl sm:text-5xl font-black mb-2 tracking-wider neon-text-cyan";
+            overlaySubtitle.textContent = "Choose 2 Players or 3 Players to start a new match!";
+            overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        });
+        soundBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundBtn.textContent = `Sound: ${soundEnabled ? 'ON' : 'OFF'}`;
+        });
+
+        shopBtn.addEventListener('click', openShop);
+        closeShopBtn.addEventListener('click', closeShop);
+        doneShopBtn.addEventListener('click', closeShop);
+        tabP1.addEventListener('click', () => { activeShopPlayer = 1; renderShop(); });
+        tabP2.addEventListener('click', () => { activeShopPlayer = 2; renderShop(); });
+        tabP3.addEventListener('click', () => { activeShopPlayer = 3; renderShop(); });
+
+        // Initial Boot on Window Load
+        window.onload = () => {
+            resetGame();
+            resizeCanvas();
+            checkInviteUrl();
+        };
+    </script>
+
+    <!-- Cloud Save & Private Room Sync (Firebase) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let currentUser = null;
+        let roomMode = 'create';
+        let activeRoomCode = null;
+        let unsubState = null;
+        let unsubInput = null;
+
+        async function initCloud() {
+            if (!firebaseConfig || db) return;
+            try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                db = getFirestore(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+            } catch (err) {
+                console.warn("Cloud init error:", err);
+            }
+        }
+
+        function setRoomStatus(msg, isError = false, link = '') {
+            roomStatusBox.classList.remove('hidden');
+            roomStatusMsg.textContent = msg;
+            roomStatusMsg.className = isError ? 'text-red-400 font-bold mb-2' : 'text-green-300 font-bold mb-2';
+            if (link) {
+                inviteLinkRow.classList.remove('hidden');
+                inviteLinkInput.value = link;
+            } else {
+                inviteLinkRow.classList.add('hidden');
+            }
+        }
+
+        function switchRoomTab(mode) {
+            roomMode = mode;
+            const activeCls = 'flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-green-400 bg-green-500/20 text-green-300 cursor-pointer';
+            const inactiveCls = 'flex-1 py-2 rounded-xl font-bold text-xs tracking-wider uppercase border-2 border-gray-600 bg-gray-800/50 text-gray-400 cursor-pointer';
+            tabCreateRoom.className = mode === 'create' ? activeCls : inactiveCls;
+            tabJoinRoom.className = mode === 'join' ? activeCls : inactiveCls;
+            roomActionBtn.textContent = mode === 'create' ? 'Host Live Room (P1)' : 'Join Live Room (P2)';
+            roomStatusBox.classList.add('hidden');
+        }
+
+        function cleanupListeners() {
+            if (unsubState) { unsubState(); unsubState = null; }
+            if (unsubInput) { unsubInput(); unsubInput = null; }
+        }
+
+        function startHostSync(code) {
+            cleanupListeners();
+            onlineRole = 'host';
+            playerCount = 2;
+            const inputRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_p2input');
+            const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_state');
+
+            // Listen for guest (P2) keyboard inputs
+            unsubInput = onSnapshot(inputRef, (snap) => {
+                if (!snap.exists()) return;
+                const d = snap.data();
+                if (typeof d.dx === 'number' && typeof d.dy === 'number') {
+                    if ((d.dx !== 0 && p2.dx === 0) || (d.dy !== 0 && p2.dy === 0)) {
+                        p2.nextDx = d.dx;
+                        p2.nextDy = d.dy;
+                    }
+                }
+            }, (err) => console.warn('Input sync error:', err));
+
+            // Broadcast live game state after every tick
+            onHostTick = () => {
+                if (!db || !currentUser || !activeRoomCode) return;
+                setDoc(stateRef, {
+                    isRunning,
+                    p1Body: JSON.stringify(p1.body),
+                    p2Body: JSON.stringify(p2.body),
+                    p1Dx: p1.dx, p1Dy: p1.dy,
+                    p2Dx: p2.dx, p2Dy: p2.dy,
+                    p1Score: p1.score, p2Score: p2.score,
+                    p1Lives: p1.lives, p2Lives: p2.lives,
+                    p1Coins, p2Coins,
+                    p1Skin, p2Skin,
+                    food: JSON.stringify(food),
+                    updatedAt: Date.now()
+                }).catch(() => {});
+            };
+        }
+
+        function startGuestSync(code) {
+            cleanupListeners();
+            onlineRole = 'guest';
+            playerCount = 2;
+            const inputRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_p2input');
+            const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_state');
+
+            // Send guest (P2) direction changes to host
+            onGuestDir = (dx, dy) => {
+                if (!db || !currentUser || !activeRoomCode) return;
+                setDoc(inputRef, { dx, dy, updatedAt: Date.now() }).catch(() => {});
+            };
+
+            // Receive live game state from host
+            unsubState = onSnapshot(stateRef, (snap) => {
+                if (!snap.exists()) return;
+                const d = snap.data();
+                isRunning = !!d.isRunning;
+                if (isRunning) {
+                    overlay.classList.add('hidden', 'opacity-0', 'pointer-events-none');
+                }
+                p1.body = JSON.parse(d.p1Body || '[]');
+                p2.body = JSON.parse(d.p2Body || '[]');
+                p1.dx = d.p1Dx ?? 1; p1.dy = d.p1Dy ?? 0;
+                p2.dx = d.p2Dx ?? -1; p2.dy = d.p2Dy ?? 0;
+                p1.score = d.p1Score ?? 0; p2.score = d.p2Score ?? 0;
+                p1.lives = d.p1Lives ?? 3; p2.lives = d.p2Lives ?? 3;
+                p1Coins = d.p1Coins ?? 0; p2Coins = d.p2Coins ?? 0;
+                p1Skin = d.p1Skin || 'cyan'; p2Skin = d.p2Skin || 'pink';
+                food = JSON.parse(d.food || '[]');
+                updateScores();
+                draw();
+            }, (err) => console.warn('State sync error:', err));
+        }
+
+        window.checkInviteUrl = function () {
+            const params = new URLSearchParams(window.location.search);
+            const room = params.get('room');
+            if (room) {
+                roomCodeInput.value = room;
+                switchRoomTab('join');
+                roomModal.classList.remove('hidden');
+            }
+        };
+
+        roomBtn.addEventListener('click', () => {
+            if (!roomCodeInput.value) {
+                roomCodeInput.value = 'NEON-' + Math.floor(1000 + Math.random() * 9000);
+            }
+            roomModal.classList.remove('hidden');
+        });
+        closeRoomBtn.addEventListener('click', () => roomModal.classList.add('hidden'));
+        tabCreateRoom.addEventListener('click', () => switchRoomTab('create'));
+        tabJoinRoom.addEventListener('click', () => switchRoomTab('join'));
+
+        copyLinkBtn.addEventListener('click', () => {
+            inviteLinkInput.select();
+            document.execCommand('copy');
+            copyLinkBtn.textContent = 'Copied!';
+            setTimeout(() => copyLinkBtn.textContent = 'Copy', 1500);
+        });
+
+        roomActionBtn.addEventListener('click', async () => {
+            const code = roomCodeInput.value.trim().toUpperCase();
+            const pass = roomPassInput.value.trim();
+            if (!code || !pass) {
+                setRoomStatus('Please enter both a Room Code and a Password.', true);
+                return;
+            }
+
+            await initCloud();
+            if (!db || !currentUser) {
+                setRoomStatus('Cloud multiplayer is unavailable in this preview.', true);
+                return;
+            }
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+            try {
+                if (roomMode === 'create') {
+                    activeRoomCode = code;
+                    await setDoc(roomRef, {
+                        password: pass,
+                        playerCount: 2,
+                        p1Coins, p2Coins, p3Coins,
+                        p1UnlockedSkins, p2UnlockedSkins, p3UnlockedSkins,
+                        p1Skin, p2Skin, p3Skin,
+                        updatedAt: Date.now()
+                    });
+                    startHostSync(code);
+                    const baseUrl = window.location.href.split('?')[0];
+                    const shareUrl = `${baseUrl}?room=${encodeURIComponent(code)}`;
+                    setRoomStatus(`Hosting "${code}" as P1! Share this link + password with your son, then close this box and press "2 Players":`, false, shareUrl);
+                } else {
+                    const snap = await getDoc(roomRef);
+                    if (!snap.exists()) {
+                        setRoomStatus(`Room "${code}" was not found.`, true);
+                        return;
+                    }
+                    const data = snap.data();
+                    if (data.password !== pass) {
+                        setRoomStatus('Incorrect password! Please ask for the right password.', true);
+                        return;
+                    }
+                    activeRoomCode = code;
+                    p1Coins = data.p1Coins ?? 0;
+                    p2Coins = data.p2Coins ?? 0;
+                    p1UnlockedSkins = data.p1UnlockedSkins || ['cyan'];
+                    p2UnlockedSkins = data.p2UnlockedSkins || ['pink'];
+                    p1Skin = data.p1Skin || 'cyan';
+                    p2Skin = data.p2Skin || 'pink';
+                    startGuestSync(code);
+                    setRoomStatus(`Joined "${code}" as Player 2! Use WASD or Arrow Keys. Waiting for Host to start...`, false);
+                }
+            } catch (err) {
+                console.error(err);
+                setRoomStatus('Error connecting to room. Please try again.', true);
+            }
+        });
+    </script>
+</body>
+</html>
