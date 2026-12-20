@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
     <!-- Load Tone.js for synthesized cyber sound effects -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Load PeerJS for direct browser-to-browser online multiplayer (works on GitHub Pages!) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         body {
             font-family: 'Orbitron', sans-serif;
@@ -1175,38 +1177,13 @@
         };
     </script>
 
-    <!-- Cloud Save & Private Room Sync (Firebase) -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-
-        let db = null;
-        let currentUser = null;
+    <!-- Direct Browser-to-Browser Online Multiplayer (PeerJS - works on GitHub Pages!) -->
+    <script>
+        let peer = null;
+        let conn = null;
         let roomMode = 'create';
         let activeRoomCode = null;
-        let unsubState = null;
-        let unsubInput = null;
-
-        async function initCloud() {
-            if (!firebaseConfig || db) return;
-            try {
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app);
-                db = getFirestore(app);
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-            } catch (err) {
-                console.warn("Cloud init error:", err);
-            }
-        }
+        let activeRoomPass = '';
 
         function setRoomStatus(msg, isError = false, link = '') {
             roomStatusBox.classList.remove('hidden');
@@ -1230,82 +1207,13 @@
             roomStatusBox.classList.add('hidden');
         }
 
-        function cleanupListeners() {
-            if (unsubState) { unsubState(); unsubState = null; }
-            if (unsubInput) { unsubInput(); unsubInput = null; }
+        function cleanupPeer() {
+            if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
         }
 
-        function startHostSync(code) {
-            cleanupListeners();
-            onlineRole = 'host';
-            playerCount = 2;
-            const inputRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_p2input');
-            const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_state');
-
-            // Listen for guest (P2) keyboard inputs
-            unsubInput = onSnapshot(inputRef, (snap) => {
-                if (!snap.exists()) return;
-                const d = snap.data();
-                if (typeof d.dx === 'number' && typeof d.dy === 'number') {
-                    if ((d.dx !== 0 && p2.dx === 0) || (d.dy !== 0 && p2.dy === 0)) {
-                        p2.nextDx = d.dx;
-                        p2.nextDy = d.dy;
-                    }
-                }
-            }, (err) => console.warn('Input sync error:', err));
-
-            // Broadcast live game state after every tick
-            onHostTick = () => {
-                if (!db || !currentUser || !activeRoomCode) return;
-                setDoc(stateRef, {
-                    isRunning,
-                    p1Body: JSON.stringify(p1.body),
-                    p2Body: JSON.stringify(p2.body),
-                    p1Dx: p1.dx, p1Dy: p1.dy,
-                    p2Dx: p2.dx, p2Dy: p2.dy,
-                    p1Score: p1.score, p2Score: p2.score,
-                    p1Lives: p1.lives, p2Lives: p2.lives,
-                    p1Coins, p2Coins,
-                    p1Skin, p2Skin,
-                    food: JSON.stringify(food),
-                    updatedAt: Date.now()
-                }).catch(() => {});
-            };
-        }
-
-        function startGuestSync(code) {
-            cleanupListeners();
-            onlineRole = 'guest';
-            playerCount = 2;
-            const inputRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_p2input');
-            const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code + '_state');
-
-            // Send guest (P2) direction changes to host
-            onGuestDir = (dx, dy) => {
-                if (!db || !currentUser || !activeRoomCode) return;
-                setDoc(inputRef, { dx, dy, updatedAt: Date.now() }).catch(() => {});
-            };
-
-            // Receive live game state from host
-            unsubState = onSnapshot(stateRef, (snap) => {
-                if (!snap.exists()) return;
-                const d = snap.data();
-                isRunning = !!d.isRunning;
-                if (isRunning) {
-                    overlay.classList.add('hidden', 'opacity-0', 'pointer-events-none');
-                }
-                p1.body = JSON.parse(d.p1Body || '[]');
-                p2.body = JSON.parse(d.p2Body || '[]');
-                p1.dx = d.p1Dx ?? 1; p1.dy = d.p1Dy ?? 0;
-                p2.dx = d.p2Dx ?? -1; p2.dy = d.p2Dy ?? 0;
-                p1.score = d.p1Score ?? 0; p2.score = d.p2Score ?? 0;
-                p1.lives = d.p1Lives ?? 3; p2.lives = d.p2Lives ?? 3;
-                p1Coins = d.p1Coins ?? 0; p2Coins = d.p2Coins ?? 0;
-                p1Skin = d.p1Skin || 'cyan'; p2Skin = d.p2Skin || 'pink';
-                food = JSON.parse(d.food || '[]');
-                updateScores();
-                draw();
-            }, (err) => console.warn('State sync error:', err));
+        function getPeerId(code) {
+            return 'cyber-neon-snake-' + code.toLowerCase().replace(/[^a-z0-9-]/g, '');
         }
 
         window.checkInviteUrl = function () {
@@ -1335,61 +1243,136 @@
             setTimeout(() => copyLinkBtn.textContent = 'Copy', 1500);
         });
 
-        roomActionBtn.addEventListener('click', async () => {
+        roomActionBtn.addEventListener('click', () => {
             const code = roomCodeInput.value.trim().toUpperCase();
             const pass = roomPassInput.value.trim();
             if (!code || !pass) {
                 setRoomStatus('Please enter both a Room Code and a Password.', true);
                 return;
             }
-
-            await initCloud();
-            if (!db || !currentUser) {
-                setRoomStatus('Cloud multiplayer is unavailable in this preview.', true);
+            if (typeof Peer === 'undefined') {
+                setRoomStatus('Could not load multiplayer library. Please check your internet connection.', true);
                 return;
             }
 
-            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+            cleanupPeer();
+            activeRoomCode = code;
+            activeRoomPass = pass;
 
-            try {
-                if (roomMode === 'create') {
-                    activeRoomCode = code;
-                    await setDoc(roomRef, {
-                        password: pass,
-                        playerCount: 2,
-                        p1Coins, p2Coins, p3Coins,
-                        p1UnlockedSkins, p2UnlockedSkins, p3UnlockedSkins,
-                        p1Skin, p2Skin, p3Skin,
-                        updatedAt: Date.now()
-                    });
-                    startHostSync(code);
+            if (roomMode === 'create') {
+                setRoomStatus('Creating room...', false);
+                peer = new Peer(getPeerId(code));
+
+                peer.on('open', () => {
+                    onlineRole = 'host';
+                    playerCount = 2;
                     const baseUrl = window.location.href.split('?')[0];
                     const shareUrl = `${baseUrl}?room=${encodeURIComponent(code)}`;
-                    setRoomStatus(`Hosting "${code}" as P1! Share this link + password with your son, then close this box and press "2 Players":`, false, shareUrl);
-                } else {
-                    const snap = await getDoc(roomRef);
-                    if (!snap.exists()) {
-                        setRoomStatus(`Room "${code}" was not found.`, true);
-                        return;
+                    setRoomStatus(`Hosting "${code}" as P1! Waiting for Player 2 to join...`, false, shareUrl);
+                });
+
+                peer.on('connection', (c) => {
+                    c.on('data', (msg) => {
+                        if (msg.type === 'auth') {
+                            if (msg.pass !== activeRoomPass) {
+                                c.send({ type: 'auth_fail' });
+                                setTimeout(() => c.close(), 200);
+                                return;
+                            }
+                            conn = c;
+                            c.send({ type: 'auth_ok' });
+                            setRoomStatus(`Player 2 joined "${code}"! Close this box and click "2 Players" to start!`, false);
+                        } else if (msg.type === 'dir' && conn === c) {
+                            if ((msg.dx !== 0 && p2.dx === 0) || (msg.dy !== 0 && p2.dy === 0)) {
+                                p2.nextDx = msg.dx;
+                                p2.nextDy = msg.dy;
+                            }
+                        }
+                    });
+                    c.on('close', () => {
+                        if (conn === c) {
+                            conn = null;
+                            setRoomStatus(`Player 2 disconnected from "${code}".`, true);
+                        }
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    setRoomStatus(err.type === 'unavailable-id' ? `Room "${code}" is already in use. Try another code!` : 'Connection error. Please try again.', true);
+                });
+
+                onHostTick = () => {
+                    if (!conn || !conn.open) return;
+                    conn.send({
+                        type: 'state',
+                        isRunning,
+                        p1Body: p1.body, p2Body: p2.body,
+                        p1Dx: p1.dx, p1Dy: p1.dy,
+                        p2Dx: p2.dx, p2Dy: p2.dy,
+                        p1Score: p1.score, p2Score: p2.score,
+                        p1Lives: p1.lives, p2Lives: p2.lives,
+                        p1Coins, p2Coins,
+                        p1Skin, p2Skin,
+                        food
+                    });
+                };
+            } else {
+                setRoomStatus(`Connecting to "${code}"...`, false);
+                peer = new Peer();
+
+                peer.on('open', () => {
+                    const c = peer.connect(getPeerId(code));
+                    conn = c;
+
+                    c.on('open', () => {
+                        c.send({ type: 'auth', pass });
+                    });
+
+                    c.on('data', (d) => {
+                        if (d.type === 'auth_fail') {
+                            setRoomStatus('Incorrect password! Please ask for the right password.', true);
+                            cleanupPeer();
+                            return;
+                        }
+                        if (d.type === 'auth_ok') {
+                            onlineRole = 'guest';
+                            playerCount = 2;
+                            setRoomStatus(`Joined "${code}" as Player 2! Use WASD or Arrow Keys. Waiting for Host to start...`, false);
+                            return;
+                        }
+                        if (d.type === 'state') {
+                            isRunning = !!d.isRunning;
+                            if (isRunning) {
+                                overlay.classList.add('hidden', 'opacity-0', 'pointer-events-none');
+                            }
+                            p1.body = d.p1Body || [];
+                            p2.body = d.p2Body || [];
+                            p1.dx = d.p1Dx ?? 1; p1.dy = d.p1Dy ?? 0;
+                            p2.dx = d.p2Dx ?? -1; p2.dy = d.p2Dy ?? 0;
+                            p1.score = d.p1Score ?? 0; p2.score = d.p2Score ?? 0;
+                            p1.lives = d.p1Lives ?? 3; p2.lives = d.p2Lives ?? 3;
+                            p1Coins = d.p1Coins ?? 0; p2Coins = d.p2Coins ?? 0;
+                            p1Skin = d.p1Skin || 'cyan'; p2Skin = d.p2Skin || 'pink';
+                            food = d.food || [];
+                            updateScores();
+                            draw();
+                        }
+                    });
+
+                    c.on('close', () => {
+                        setRoomStatus('Disconnected from host.', true);
+                    });
+                });
+
+                peer.on('error', () => {
+                    setRoomStatus(`Could not find room "${code}". Make sure the host is online first!`, true);
+                });
+
+                onGuestDir = (dx, dy) => {
+                    if (conn && conn.open) {
+                        conn.send({ type: 'dir', dx, dy });
                     }
-                    const data = snap.data();
-                    if (data.password !== pass) {
-                        setRoomStatus('Incorrect password! Please ask for the right password.', true);
-                        return;
-                    }
-                    activeRoomCode = code;
-                    p1Coins = data.p1Coins ?? 0;
-                    p2Coins = data.p2Coins ?? 0;
-                    p1UnlockedSkins = data.p1UnlockedSkins || ['cyan'];
-                    p2UnlockedSkins = data.p2UnlockedSkins || ['pink'];
-                    p1Skin = data.p1Skin || 'cyan';
-                    p2Skin = data.p2Skin || 'pink';
-                    startGuestSync(code);
-                    setRoomStatus(`Joined "${code}" as Player 2! Use WASD or Arrow Keys. Waiting for Host to start...`, false);
-                }
-            } catch (err) {
-                console.error(err);
-                setRoomStatus('Error connecting to room. Please try again.', true);
+                };
             }
         });
     </script>
